@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Audio Visualizer</title>
+</head>
+<body>
+    <input type="file" id="file" accept="audio/*">
+    <audio id="audio" controls></audio>
+    <canvas id="canvas" width="800" height="300"></canvas>
+
+    <script>
+        const file = document.getElementById("file"); // file uploader
+        const audio = document.getElementById("audio"); // you play audio through this
+        const canvas = document.getElementById("canvas"); // the tag we draw our visualizer to
+        const ctx = canvas.getContext("2d"); // allows us to draw to the canvas
+
+        file.onchange = () => { // makes the function run whenever you upload a file
+        if (!file.files.length) return; // only run if a file was selected
+
+        audio.src = URL.createObjectURL(file.files[0]); // turn your audio into usable data for your script
+        };
+
+        let audioCtx; // lets us interact with the browser's audio
+        let analyzer; // the audio analyzer!
+        let data; // frequency data
+
+        audio.onplay = () => { // upon playing the song
+    if (!audioCtx) { // make sure everything is only initialized once
+        audioCtx = new AudioContext(); // if the browser-audio connection doesn't exist, create it!
+
+        const source = audioCtx.createMediaElementSource(audio); // audio source
+        analyzer = audioCtx.createAnalyser();
+
+        source.connect(analyzer); // connect analyzer to the audio 
+        analyzer.connect(audioCtx.destination); // send to your speakers
+
+        analyzer.fftSize = 128; // scary fast fourier transform, the math that lets this happen
+        analyzer.smoothingTimeConstant = .8;
+
+        data = new Uint8Array(analyzer.frequencyBinCount); // array of frequencies!
+
+        draw();
+    }
+    audioCtx.resume();       
+};
+    function draw() { // define a function called 'draw'
+        analyzer.getByteFrequencyData(data); //updates array with current values
+        const base = (data[0]+data[1]+data[2])/3/255; //averages base out, normalizes to 0-1
+        const punch = (data[3]+data[4]+data[5])/3/255;
+        document.body.style.backgroundColor = `hsl(255,0%, ${5+punch*20}%)`; // change background color based on the average frequency)
+        ctx.clearRect(0, 0, canvas.width, canvas.height); // clear any other rectangles
+
+        const barWidth = (canvas.width/2) / data.length; // define a bar width
+        const center = canvas.width / 2; // middle of the canvas
+        ctx.fillStyle ="white";
+        for (let i = 0; i < data.length; i++) { // loop through all frequencies in our data
+            const height = data[i];
+        const y = (canvas.height - height) / 2;            // ctx.fillStyle = `hsl(${i/data.length*70+10}, 80%, 60%)`; // hue, saturation, lightness
+            ctx.fillRect(center+i*barWidth,y, barWidth-4, height); 
+            ctx.fillRect(center-(i+1)*barWidth, y, barWidth-4, height)
+        }   
+        requestAnimationFrame(draw)
+    }
+
+    </script>
+    <style>
+    body {
+    background-color: rgb(38, 38, 38);
+}
+    </style>
+</body>
+</html>
